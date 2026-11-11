@@ -104,13 +104,13 @@ static bool make_token(char *e) {
          * to record the token in the array `tokens'. For certain types
          * of tokens, some extra actions should be performed.
          */
-        
+
         switch (rules[i].token_type) {
           case TK_NOTYPE: break;
           case TK_DEC:
           case TK_HEX: if(substr_len >= sizeof(tokens[0].str)){
-                          printf("token is too long: %.*s\n", substr_len, substr_start);
-                          return false;
+                         printf("token is too long: %.*s\n", substr_len, substr_start);
+                         return false;
                        }
 
                        tokens[nr_token].type = rules[i].token_type;
@@ -175,7 +175,7 @@ static unsigned int prec(char type) {
   return -1;
 }
 
-static word_t eval(int p, int q) {
+static word_t eval(int p, int q, bool* success) {
   if (p > q) {
     /* Bad expression */
     *success = false;
@@ -186,8 +186,19 @@ static word_t eval(int p, int q) {
      * For now this token should be a number.
      * Return the value of the number.
      */
+    if (tokens[p].type != TK_DEC && tokens[p].type != TK_HEX) {
+      *success = false;
+      return 0;
+    }
+
     word_t result;
-    sscanf(tokens[p].str, "%d", &result);
+    if (tokens[p].type == TK_DEC) {
+      result = strtoull(tokens[p].str, NULL, 10);
+    }
+    else {
+      result = strtoull(tokens[p].str, NULL, 16);
+    }
+
     return result;
   }
   else if (check_parentheses(p, q) == true) {
@@ -199,24 +210,28 @@ static word_t eval(int p, int q) {
   else {
     /* We should do more things here. */
     int depth = 0;
-    char op = '0';
-    int op_index = 0;
+    int op = '*'; //since this char is current max we can set the initial value to it
+    int op_index = -1;
     for (int i = p; i <= q; i++) {
-      if (depth < 0) {
+      if(depth < 0){
         *success = false;
         return 0;
       }
-
       if (tokens[i].type == '(') {
         depth++;
       }
       else if (tokens[i].type == ')') {
         depth--;
       }
-      else if (prec(tokensp[i].type) <= prec(op) && depth == 0) {
+      else if (prec(tokens[i].type) <= prec(op) && depth == 0 && prec(tokens[i].type) != -1) {
         op = tokens[i].type;
         op_index = i;
       }
+    }
+
+    if (depth != 0 || op_index == -1) {
+      *success = false;
+      return 0;
     }
 
     word_t val1 = eval(p, op_index - 1);
@@ -228,6 +243,7 @@ static word_t eval(int p, int q) {
       case '*': return val1 * val2;
       case '/': return va1 / val2;
       default: assert(0);
+    }
   }
 }
 
