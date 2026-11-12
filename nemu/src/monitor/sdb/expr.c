@@ -115,6 +115,7 @@ static bool make_token(char *e) {
 
                        tokens[nr_token].type = rules[i].token_type;
                        strncpy(tokens[nr_token].str, substr_start, substr_len);
+                       tokens[nr_token].str[substr_len] = '\0';
                        nr_token++;
                        break;
           case '(':
@@ -122,9 +123,11 @@ static bool make_token(char *e) {
           case '*':
           case '/':
           case '+':
-          case '-': tokens[nr_token].type = rules[i].token_type;
-                    nr_token++;
-                    break;
+          case '-':
+          case TK_EQ: 
+                      tokens[nr_token].type = rules[i].token_type;
+                      nr_token++;
+                      break;
         }
 
         break;
@@ -164,12 +167,15 @@ static bool check_parentheses(int p, int q){
   return false;
 }
 
-static unsigned int prec(char type) {
-  if(type == '+' || type == '-'){
+static int prec(int type) {
+  if (type == TK_EQ) {
     return 0;
   }
-  else if(type == '*' || type == '/'){
+  else if(type == '+' || type == '-'){
     return 1;
+  }
+  else if(type == '*' || type == '/'){
+    return 2;
   }
 
   return -1;
@@ -205,7 +211,7 @@ static word_t eval(int p, int q, bool* success) {
     /* The expression is surrounded by a matched pair of parentheses.
      * If that is the case, just throw away the parentheses.
      */
-    return eval(p + 1, q - 1);
+    return eval(p + 1, q - 1, success);
   }
   else {
     /* We should do more things here. */
@@ -234,24 +240,39 @@ static word_t eval(int p, int q, bool* success) {
       return 0;
     }
 
-    word_t val1 = eval(p, op_index - 1);
-    word_t val2 = eval(op_index + 1, q);
-
-    switch (op_type) {
-      case '+': return val1 + val2;
-      case '-': return val1 - val2;
-      case '*': return val1 * val2;
-      case '/': return va1 / val2;
-      default: assert(0);
+    word_t val1 = eval(p, op_index - 1, success);
+    word_t val2 = eval(op_index + 1, q, success);
+    if(*success == true) {
+      switch (op) {
+        case '+': return val1 + val2;
+        case '-': return val1 - val2;
+        case '*': return val1 * val2;
+        case '/': if (val2 == 0) {
+                    *success = false;
+                    return 0;
+                  }
+                  return  val1 / val2;
+        case TK_EQ: return val1 == val2; 
+        default: assert(0);
+      }
     }
+    
+    return 0;
   }
 }
 
 word_t expr(char *e, bool *success) {
+  *success = true;
   if (!make_token(e)) {
     *success = false;
     return 0;
   }
-
+  
   /* TODO: Insert codes to evaluate the expression. */
+  word_t result = eval(0, nr_token - 1, success);
+  if(*success == true){
+    return result;
+  }
+  
+  return 0;
 }

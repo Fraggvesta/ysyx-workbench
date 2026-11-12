@@ -92,7 +92,7 @@ static int cmd_info(char *args) {
 }
 
 
-static int cmd_x(char *args){
+static int cmd_x(char *args) {
   char *arg = strtok(NULL, " ");
   if (arg == NULL) {
     printf("Invalid argument\n");
@@ -112,6 +112,7 @@ static int cmd_x(char *args){
     return 0;
   }
 
+
   uint32_t mem_addr;
   if (sscanf(arg, "%x", &mem_addr) != 1) {
     printf("Invalid argument\n");
@@ -125,6 +126,18 @@ static int cmd_x(char *args){
   return 0; 
 }
 
+static int cmd_p (char *args) {
+  bool success = true;
+  word_t result = expr(args, &success);
+  if (success == false) {
+    printf("Invalid expression\n");
+    return 0;
+  }
+  
+  printf("%d\n", result);
+  return 0;
+}
+
 static struct {
   const char *name;
   const char *description;
@@ -136,6 +149,7 @@ static struct {
   { "si", "Lets the program pause after executing N instructions using single step execution, When N is not given, the default is 1", cmd_si},
   { "info", " Print register status or print watchpoint information", cmd_info},
   { "x", "Finds the value of the expression EXPR, uses the result as the starting memory address, and outputs consecutive N 4 bytes in hexadecimal.", cmd_x},
+  { "p", "Expression evaluation", cmd_p},
   /* TODO: Add more commands */
 };
 
@@ -201,6 +215,7 @@ void sdb_mainloop() {
         if (cmd_table[i].handler(args) < 0) { return; }
         break;
       }
+
     }
 
     if (i == NR_CMD) { printf("Unknown command '%s'\n", cmd); }
