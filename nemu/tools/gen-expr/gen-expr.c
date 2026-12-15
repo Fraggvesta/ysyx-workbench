@@ -60,7 +60,7 @@ static void gen_rand_op() {
 
 
 void gen_rand_expr() {
-	if (strlen(buf) > 50000) {
+	if (strlen(buf) > 30000) {
 		gen_num();
 		return;
 	}
@@ -83,6 +83,7 @@ int main(int argc, char *argv[]) {
 	}
 	int i;
 	for (i = 0; i < loop; i ++) {
+		buf[0] = '\0';
 		gen_rand_expr();
 
 		sprintf(code_buf, code_format, buf);
@@ -103,6 +104,7 @@ int main(int argc, char *argv[]) {
 		pclose(fp);
 
 		printf("%u %s\n", result, buf);
+
 	}
 
 	return 0;
