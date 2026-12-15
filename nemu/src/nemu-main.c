@@ -28,6 +28,21 @@ int main(int argc, char *argv[]) {
   init_monitor(argc, argv);
 #endif
 
+	FILE *fp = fopen("tools/gen-expr/build/input", "r");
+	
+	if (fp == NULL) {
+		printf("Couldn't open the input file\n");
+		return 1;
+	}
+	
+	char buf[65536];
+	while (fgets(buf, 65536, fp)) {
+		char result[11];
+		sscanf(buf, "s", result);
+		
+	}
+
+	fclose(fp);
   /* Start engine. */
   engine_start();
 
