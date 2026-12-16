@@ -19,6 +19,7 @@ void init_monitor(int, char *[]);
 void am_init_monitor();
 void engine_start();
 int is_exit_status_bad();
+word_t expr(char* e, bool *success);
 
 int main(int argc, char *argv[]) {
   /* Initialize the monitor. */
@@ -36,13 +37,29 @@ int main(int argc, char *argv[]) {
 	}
 	
 	char buf[65536];
+	bool flag = true;
 	while (fgets(buf, 65536, fp)) {
 		char result[11];
-		sscanf(buf, "s", result);
-		
-	}
+		bool success;
+		sscanf(buf, "%s", result);
+		buf[strlen(buf) - 1] = '\0';
+		word_t result_sdb = expr(buf + strlen(result) + 1, &success);
+		if (success != true) {
+			printf("expr() function error: success = false\n");
+			flag = false;
+		}
 
+		if (result_sdb != strtoull(result, NULL, 10)) {
+			printf("Results don't match :(\n");
+			flag = false;
+		}
+	}
 	fclose(fp);
+	if (flag) {
+		printf("Tests have been passed \n");
+	}
+	else {printf("Tests have been failed\n");}
+
   /* Start engine. */
   engine_start();
 
