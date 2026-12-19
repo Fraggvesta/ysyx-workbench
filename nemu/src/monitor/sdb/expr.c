@@ -19,9 +19,11 @@
  * Type 'man regex' for more information about POSIX regex functions.
  */
 #include <regex.h>
+#include <memory/vaddr.h>
 
 enum {
   TK_NOTYPE = 256, TK_HEX, TK_DEC, TK_EQ,
+	TK_NEQ, TK_AND, TK_DEREF, TK_REG,
   /* TODO: Add more token types */
 
 };
@@ -38,13 +40,16 @@ static struct rule {
   {" +", TK_NOTYPE},    // spaces
   {"0[xX][0-9a-fA-F]+", TK_HEX}, // hexadecimal
   {"[0-9]+u?", TK_DEC},		// decimal
+	{"\\$[a-z0-9]+", TK_REG},      //register
   {"\\(", '('},					// left bracket
   {"\\)", ')'},					// right bracket
-  {"\\*", '*'},					// multiply
+  {"\\*", '*'},					// multiply or ptr dereference
   {"\\/", '/'},					// divide
   {"\\+", '+'},         // plus
   {"\\-", '-'},					// minus
   {"==", TK_EQ},        // equal
+	{"!=", TK_NEQ},				// not equal
+	{"&&", TK_AND},				// and
 };
 
 #define NR_REGEX ARRLEN(rules)
@@ -107,9 +112,10 @@ static bool make_token(char *e) {
 
         switch (rules[i].token_type) {
           case TK_NOTYPE: break;
+					case TK_REG:
           case TK_DEC:
           case TK_HEX: if(substr_len >= sizeof(tokens[0].str)){
-                         printf("token is too long: %.*s\n", substr_len, substr_start);
+                     		 printf("token is too long: %.*s\n", substr_len, substr_start);
                          return false;
                        }
 
@@ -124,6 +130,8 @@ static bool make_token(char *e) {
           case '/':
           case '+':
           case '-':
+					case TK_AND:
+					case TK_NEQ:
           case TK_EQ: 
                       tokens[nr_token].type = rules[i].token_type;
                       nr_token++;
@@ -168,15 +176,21 @@ static bool check_parentheses(int p, int q){
 }
 
 static int prec(int type) {
-  if (type == TK_EQ) {
-    return 0;
-  }
-  else if(type == '+' || type == '-'){
+	if (type == TK_AND) {
+		return 0;
+	}
+	else if (type == TK_EQ || type == TK_NEQ) {
     return 1;
   }
-  else if(type == '*' || type == '/'){
+  else if(type == '+' || type == '-') {
     return 2;
   }
+  else if(type == '*' || type == '/') {
+    return 3;
+  }
+	else if(type == TK_DEREF) {
+		return 4;
+}
 
   return -1;
 }
@@ -192,7 +206,7 @@ static word_t eval(int p, int q, bool* success) {
      * For now this token should be a number.
      * Return the value of the number.
      */
-    if (tokens[p].type != TK_DEC && tokens[p].type != TK_HEX) {
+    if (tokens[p].type != TK_DEC && tokens[p].type != TK_HEX && tokens[p].type != TK_REG) {
       *success = false;
       return 0;
     }
@@ -201,9 +215,15 @@ static word_t eval(int p, int q, bool* success) {
     if (tokens[p].type == TK_DEC) {
       result = strtoull(tokens[p].str, NULL, 10);
     }
-    else {
+    else if (tokens[p].type == TK_HEX) {
       result = strtoull(tokens[p].str, NULL, 16);
     }
+		else {
+			result = isa_reg_str2val(tokens[p].str, success);
+			if (!(*success)) {
+				return 0;
+			}
+		}
 
     return result;
   }
@@ -216,7 +236,7 @@ static word_t eval(int p, int q, bool* success) {
   else {
     /* We should do more things here. */
     int depth = 0;
-    int op = '*'; //since this char is current max we can set the initial value to it
+    int op = TK_DEREF; //since this char is current max we can set the initial value to it
     int op_index = -1;
     for (int i = p; i <= q; i++) {
       if(depth < 0){
@@ -240,6 +260,15 @@ static word_t eval(int p, int q, bool* success) {
       return 0;
     }
 
+		if(op == TK_DEREF) {
+			word_t val = eval(op_index + 1, q, success);
+			if(*success == true) {
+				return vaddr_read(val, 4);
+			}
+
+			return 0;
+		}
+
     word_t val1 = eval(p, op_index - 1, success);
     word_t val2 = eval(op_index + 1, q, success);
     if(*success == true) {
@@ -253,6 +282,8 @@ static word_t eval(int p, int q, bool* success) {
                   }
                   return  val1 / val2;
         case TK_EQ: return val1 == val2; 
+				case TK_NEQ: return val1 != val2;
+				case TK_AND: return val1 && val2;
         default: assert(0);
       }
     }
@@ -267,7 +298,18 @@ word_t expr(char *e, bool *success) {
     *success = false;
     return 0;
   }
-  
+
+  for (int i = 0; i < nr_token; i ++) {
+		  if (tokens[i].type == '*' && (i == 0
+				|| (tokens[i - 1].type != TK_DEC
+				&& tokens[i - 1].type != TK_HEX
+			 	&& tokens[i - 1].type != TK_REG
+			 	&& tokens[i - 1].type != ')'))) 
+					{
+				tokens[i].type = TK_DEREF;
+		}
+	}
+
   /* TODO: Insert codes to evaluate the expression. */
   word_t result = eval(0, nr_token - 1, success);
   if(*success == true){
