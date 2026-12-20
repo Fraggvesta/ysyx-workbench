@@ -84,6 +84,9 @@ static int cmd_info(char *args) {
   if (strcmp(arg, "r") == 0) {
     isa_reg_display();
   }
+	else if(strcmp(arg, "w") == 0) {
+		wp_info();
+	}
   else{
     printf("Invalid argument\n");
   }
@@ -138,6 +141,31 @@ static int cmd_p (char *args) {
   return 0;
 }
 
+static int cmd_w (char *args) {
+	activate_wp(args);
+	return 0;
+}
+
+static int cmd_d (char *args) {
+	char* arg = strtok(NULL, " ");
+	if(arg == NULL) {
+		printf("Invalid argument\n");	 
+		return 0;
+	}
+
+	int NO;
+	if(sscanf(arg, "%d", &NO) != 1) {
+		printf("Invalid argument\n");
+		return 0;
+	}
+
+	if (!delete_wp(NO)) {
+		printf("There is no active watchpoint with №%d\n", NO);
+	}
+	
+	return 0;
+}
+
 static struct {
   const char *name;
   const char *description;
@@ -150,6 +178,8 @@ static struct {
   { "info", " Print register status or print watchpoint information", cmd_info},
   { "x", "Finds the value of the expression EXPR, uses the result as the starting memory address, and outputs consecutive N 4 bytes in hexadecimal.", cmd_x},
   { "p", "Expression evaluation", cmd_p},
+	{ "w", "set watchpoint", cmd_w},
+	{ "d", "delete a watchpoint", cmd_d },
   /* TODO: Add more commands */
 };
 

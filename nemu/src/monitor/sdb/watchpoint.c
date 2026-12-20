@@ -1,42 +1,42 @@
-***************************************************************************************
-* Copyright (c) 2014-2024 Zihao Yu, Nanjing University
-*
-* NEMU is licensed under Mulan PSL v2.
-* You can use this software according to the terms and conditions of the Mulan PSL v2.
-* You may obtain a copy of Mulan PSL v2 at:
-*          http://license.coscl.org.cn/MulanPSL2
-*
-* THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
-* EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
-* MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
-*
-* See the Mulan PSL v2 for more details.
-***************************************************************************************/
+/***************************************************************************************
+ * Copyright (c) 2014-2024 Zihao Yu, Nanjing University
+ *
+ * NEMU is licensed under Mulan PSL v2.
+ * You can use this software according to the terms and conditions of the Mulan PSL v2.
+ * You may obtain a copy of Mulan PSL v2 at:
+ *          http://license.coscl.org.cn/MulanPSL2
+ *
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
+ * EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
+ * MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
+ *
+ * See the Mulan PSL v2 for more details.
+ ***************************************************************************************/
 
 #include "sdb.h"
 
 #define NR_WP 32
 
 typedef struct watchpoint {
-  int NO;
-  struct watchpoint *next;
-
-  /* TODO: Add more members if necessary */
-
+	int NO;
+	struct watchpoint *next;
+	char expr[65536];
+	word_t last_result;
+	/* TODO: Add more members if necessary */
 } WP;
 
 static WP wp_pool[NR_WP] = {};
 static WP *head = NULL, *free_ = NULL;
 
 void init_wp_pool() {
-  int i;
-  for (i = 0; i < NR_WP; i ++) {
-    wp_pool[i].NO = i;
-    wp_pool[i].next = (i == NR_WP - 1 ? NULL : &wp_pool[i + 1]);
-  }
+	int i;
+	for (i = 0; i < NR_WP; i ++) {
+		wp_pool[i].NO = i;
+		wp_pool[i].next = (i == NR_WP - 1 ? NULL : &wp_pool[i + 1]);
+	}
 
-  head = NULL;
-  free_ = wp_pool;
+	head = NULL;
+	free_ = wp_pool;
 }
 
 /* TODO: Implement the functionality of watchpoint */
@@ -62,21 +62,77 @@ void free_wp(WP *wp) {
 		head = wp->next;
 	}
 	else {
-	WP* prev = head;
-	while (prev->next != wp) {
-		prev = prev->next;
+		WP* prev = head;
+		while (prev->next != wp) {
+			prev = prev->next;
 
-		if(prev == NULL) {
-			assert(0);
+			if(prev == NULL) {
+				assert(0);
+			}
+
 		}
 
-	}
-
-	prev->next = wp->next;
+		prev->next = wp->next;
 	}
 
 	wp->next = free_;
 	free_ = wp;
 }
 
+bool check_wp() {
+	WP* i = head;
+	bool status = false;
+	bool success = true;
+	while (i != NULL) {
+		word_t result = expr(i->expr, &success);
+		if (success == false) {
+			printf("Watchpoint %d was triggered but new expr is invalid\n", i->NO);
+			assert(0);
+		}
 
+		if(result != i->last_result) {
+			i->last_result = result;
+			printf("Watchpoint №%d triggered\n", i->NO);
+			status = true;
+		}
+		i = i->next;
+	}
+
+	return status;
+}
+
+void wp_info() {
+	WP* i = head;
+	while (i != NULL) {
+		printf("%-8s%s\n", "Num", "What");
+		printf("%-8d%s\n", i->NO, i->expr);
+		i = i->next;
+	}
+}
+
+bool delete_wp(int NO) {
+	WP* i = head;
+	while(i->NO != NO) {
+		if (i == NULL) {
+			return false;
+		}
+
+		i = i->next;
+	}
+
+	free(i);
+	return true;
+}
+
+void activate_wp (char *expr_) {
+	bool success = true;
+	word_t result = expr(expr_, &success);
+	if (success == false) {
+		printf("Invalid expression\n");
+		return;
+	}
+
+	WP* new = new_wp();
+	new->last_result = result;
+	strcpy(new->expr, expr_);
+}

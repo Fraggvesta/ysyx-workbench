@@ -19,5 +19,9 @@
 #include <common.h>
 
 word_t expr(char *e, bool *success);
-
+bool check_wp();
+void wp_info();
+bool delete_wp();
+void activate_wp();
 #endif
+
