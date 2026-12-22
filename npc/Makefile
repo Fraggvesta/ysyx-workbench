@@ -84,7 +84,7 @@ run: $(BIN)
 	$(call git_commit, "sim RTL") # DO NOT REMOVE THIS LINE!!!
 	@$(BIN) $(IMG)
 
-WAVE_FILE = sim_dump.vcd
+WAVE_FILE = sim_dump.fst
 
 wave:
 	gtkwave $(WAVE_FILE)

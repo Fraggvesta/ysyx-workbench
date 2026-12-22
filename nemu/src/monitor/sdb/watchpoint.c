@@ -91,8 +91,10 @@ bool check_wp() {
 		}
 
 		if(result != i->last_result) {
+			printf("Watchpoint %d: %s\n", i->NO, i->expr);
+			printf("Old value = " FMT_WORD "\n", i->last_result);
+			printf("New value = " FMT_WORD "\n", result);
 			i->last_result = result;
-			printf("Watchpoint №%d triggered\n", i->NO);
 			status = true;
 		}
 		i = i->next;
@@ -103,14 +105,19 @@ bool check_wp() {
 
 void wp_info() {
 	WP* i = head;
+	printf("%-8s%s\n", "Num", "What");
 	while (i != NULL) {
-		printf("%-8s%s\n", "Num", "What");
 		printf("%-8d%s\n", i->NO, i->expr);
 		i = i->next;
 	}
 }
 
 bool delete_wp(int NO) {
+	if(head == NULL) {
+		printf("There is no active watchpoints, see \"info w\"\n");
+		return false;
+	}
+	
 	WP* i = head;
 	while(i->NO != NO) {
 		if (i == NULL) {
@@ -120,7 +127,7 @@ bool delete_wp(int NO) {
 		i = i->next;
 	}
 
-	free(i);
+	free_wp(i);
 	return true;
 }
 
