@@ -1,19 +1,10 @@
 #include <am.h>
 
-#define CYCLES_PER_US 287
 void __am_timer_init() {
 }
 
 void __am_timer_uptime(AM_TIMER_UPTIME_T *uptime) {
-	uint32_t lo, hi, hi2;
-	do {
-    asm volatile ("csrr %0, mcycleh" : "=r"(hi));
-    asm volatile ("csrr %0, mcycle"  : "=r"(lo));
-    asm volatile ("csrr %0, mcycleh" : "=r"(hi2));
-  } while (hi != hi2);
-
-  uint64_t cycles = ((uint64_t)hi << 32) | lo;
-  uptime->us = cycles / CYCLES_PER_US;
+  uptime->us = 0;
 }
 
 void __am_timer_rtc(AM_TIMER_RTC_T *rtc) {
