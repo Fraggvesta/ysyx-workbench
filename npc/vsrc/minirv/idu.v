@@ -13,7 +13,8 @@ module idu(
 	output reg alu_src1_zero,
 	output reg mem_re,
 	output reg mem_we,
-	output reg [1:0] mem_size
+	output reg [1:0] mem_size,
+	output is_ebreak
 );
 	localparam ALU_ADD = 1'b0;
 	localparam [1:0] ALU = 2'b00, PC = 2'b01, MEM = 2'b10;
@@ -29,9 +30,8 @@ module idu(
 	wire [2:0] funct3 = inst[14:12]; 
 	wire [6:0] funct7 = inst[31:25];
 	/* verilator lint_on UNUSEDSIGNAL */
-	wire is_ebreak = (inst == 32'h00100073);
+	assign is_ebreak = (inst == 32'h00100073);
 	
-	import "DPI-C" function void terminate ();
 	always @(*) begin
 
 		alu_op = ALU_ADD;
@@ -44,7 +44,6 @@ module idu(
 		mem_we = 1'b0;
 		mem_re = 1'b0;
 		mem_size = 2'b00;
-		if(is_ebreak) terminate();
 
 			case(opcode)
 				7'b0110011: begin // R-type
@@ -80,7 +79,7 @@ module idu(
 					alu_src1_zero = 1'b1;
 				end
 
-				7'b0000011: begin
+				7'b0000011: begin // LOAD
 					gpr_we = 1'b1;
 					alu_src2_imm = 1'b1;
 					wbu_sel = MEM;
@@ -88,6 +87,14 @@ module idu(
 					mem_re = 1'b1;
 					mem_size = funct3[1:0];
 				end
+
+				7'b0100011: begin // STORE
+					mem_we = 1'b1;
+					alu_src2_imm = 1'b1;
+					imm = imm_s;
+					mem_size = funct3[1:0];
+				end
+
 				default:;
 			endcase
 	end

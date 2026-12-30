@@ -1,4 +1,4 @@
-DESIGN ?= switch
+DESIGN ?= minirv
 TOPNAME = top
 NXDC_FILES = constr/$(DESIGN)/top.nxdc
 INC_PATH ?=

@@ -5,10 +5,16 @@ module top (
 	wire [4:0] rd, rs1, rs2; 
 	/* verilator lint_on UNUSEDSIGNAL */
 	wire [31:0]  next_pc, imm, inst;
-	wire alu_op, gpr_we, is_jump, alu_src2_imm, alu_src1_zero, mem_re, mem_we;
+	wire alu_op, gpr_we, is_jump, alu_src2_imm, alu_src1_zero, mem_re, mem_we, is_ebreak;
 	wire [31:0] rd_data, rs1_data, rs2_data, alu_result, load_data;
 	wire [1:0] wbu_sel, mem_size;
 	reg [31:0] pc;
+
+	import "DPI-C" function void terminate(); 
+
+	always @(posedge clk) begin
+		if(is_ebreak) terminate();
+	end	
 
 	ifu ifu_instance(
 		.pc(pc), .inst(inst)
@@ -19,7 +25,7 @@ module top (
 		.imm(imm), .alu_op(alu_op), .gpr_we(gpr_we),
 		.wbu_sel(wbu_sel), .is_jump(is_jump), .alu_src2_imm(alu_src2_imm),
 		.alu_src1_zero(alu_src1_zero), .mem_re(mem_re), .mem_we(mem_we),
-	 	.mem_size(mem_size)
+	 	.mem_size(mem_size), .is_ebreak(is_ebreak)
 	);
 
 	exu exu_instance(
@@ -30,7 +36,8 @@ module top (
 	);
 
 	lsu lsu_instance(
-		.raddr(alu_result), .mem_re(mem_re), .mem_we(mem_we), 
+		.clk(clk), .addr(alu_result), .mem_wdata_not_shifted(rs2_data),
+	 	.mem_re(mem_re), .mem_we(mem_we), 
 		.mem_size(mem_size), .load_data(load_data) 
 	);
 
